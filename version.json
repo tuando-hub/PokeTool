@@ -1,16 +1,20 @@
 {
-  "version": "2.0.37",
+  "version": "2.0.38",
   "changelog": {
     "items": [
-      "BandaiPremium Check Result: đăng nhập native Bandai Namco ID, tự bỏ qua passkey, đọc lottery history và check PRODUCT IDS",
-      "Log và kết quả tiếng Việt, gọn hơn; tự reset IP sau mỗi 10 account",
-      "Chỉ TRÚNG vào Done; TRƯỢT không lưu; các kết quả còn lại vào Failed",
-      "Change Address Order: PREF nhận 東京/大阪/京都... (tự map 東京都/大阪府/京都府), tự chọn dest_addr_list hợp lệ, ADDRESS 2 tách banchi / tòa nhà-số phòng",
-      "Change Address Order: bỏ qua text placeholder 選択してください trong <select> khi dò lỗi site, không còn báo lỗi giả",
-      "Change Address Order: log chẩn đoán (hiện trạng đơn, phản hồi site, từng trường khớp/lệch), không đọc cache khi kiểm tra lại",
-      "Change Address Order: xác nhận đúng form /myorder_d_chg/ (nút allset), so sánh địa chỉ chuẩn hóa full-width sau khi đổi",
-      "Change Address Order: p-bandai chỉ nhận 姓/名 tiếng Nhật; mode báo lỗi rõ khi tên có chữ Latin (site trả e=1) để sửa UI",
-      "Change Address Order: tự reset IP sau mỗi 10 acc đã xử lý (sau khi lô worker chạy xong)"
+      "BandaiPremium Lottery: rút thăm NHIỀU sản phẩm — PRODUCT IDS nhập nhiều ID (phẩy/cách/xuống dòng), mỗi acc đăng nhập 1 lần rồi nộp lần lượt từng sản phẩm",
+      "Lottery: tự nhớ sản phẩm đã 応募完了 theo từng acc (14 ngày) — chạy lại không nộp trùng, chỉ nộp sản phẩm còn thiếu",
+      "Lottery: đăng nhập bằng Bandai Namco ID (acc tool tạo, tự bỏ qua trang Passkey); không được thì thử form ID Premium cũ. Sai mật khẩu / cần xác thực 2 bước báo ngay, acc vào Failed rồi chạy acc kế (không treo 2 phút, không dừng cả đợt)",
+      "Lottery: trang sản phẩm không tồn tại / không phải hàng rút thăm / bị đá về đăng nhập báo trong vài giây thay vì chờ 1 phút",
+      "Lottery: chờ trang tải xong và nút bấm được thật mới bấm; bấm xong chờ trang đổi thật, bấm trượt thì tự bấm lại (trừ nút 登録)",
+      "Lottery: nút 登録 không bao giờ bấm lại; bấm mà trang không đổi = chắc chắn chưa nộp → bỏ sản phẩm đó, chạy tiếp",
+      "Lottery: điền thẻ xong kiểm lại, cổng thẻ xoá số thì tự điền lại (tối đa 3 lần)",
+      "Lottery: 応募完了 chỉ tính khi đã rời trang xác nhận/thanh toán — không báo xong giả khi trang có sẵn chữ 応募完了",
+      "Lottery: sản phẩm lỗi TRƯỚC khi nộp → bỏ qua sản phẩm đó, các sản phẩm khác vẫn nộp; acc vào Failed kèm lý do từng sản phẩm rồi chạy acc kế",
+      "Lottery: lỗi SAU khi nộp vẫn dừng như cũ để kiểm tra, trừ khi trang đã hiện 応募完了 (khi đó tính là đã nộp)",
+      "Lottery: đã bấm 登録 thì bấm Dừng không cắt ngang — sản phẩm đó chạy tới 応募完了 hoặc lỗi rồi mới dừng",
+      "Lottery: xoá clipboard trước mỗi lần nộp khi dùng 3DS SMS — không đọc nhầm OTP của sản phẩm/acc trước",
+      "Lottery: Done ghi kết quả từng sản phẩm (vd 111:応募完了; 222:đã 応募 trước đó); PRODUCT IDS sai định dạng báo ngay khi bấm chạy"
     ]
   }
 }

@@ -81,6 +81,8 @@ function pushDone(acc, meta) {
           meta.mode === "BandaiPremium_ChangeAddressOrder" &&
           meta.addrSummary
         ? `${acc.email}:${acc.pass}\t${meta.addrSummary}`
+        : meta && meta.mode === "BandaiPremium_Lottery" && meta.lotterySummary
+        ? `${acc.email}:${acc.pass}\t${meta.lotterySummary}`
         : meta && meta.paymentCode
         ? `${acc.email}:${acc.pass}\t${meta.paymentCode}`
         : `${acc.email}:${acc.pass}`,
@@ -255,7 +257,8 @@ function validateBeforeRun() {
   }
   if (
     (mode === "BandaiPremium_CheckResult" ||
-      mode === "BandaiPremium_ChangeAddressOrder") &&
+      mode === "BandaiPremium_ChangeAddressOrder" ||
+      mode === "BandaiPremium_Lottery") &&
     (!productIds ||
       String(productIds)
         .split(/[,\s]+/)
@@ -499,6 +502,38 @@ async function run() {
         const index = total - pending.length + 1;
         const outcome = await runAccountJob(acc, index, total);
         if (STOP_FLAG || outcome.stopped) break;
+        if (
+          !outcome.error &&
+          outcome.result &&
+          outcome.result.ok === false &&
+          outcome.result.safe === true
+        ) {
+          // 2.0.38 nhiều sản phẩm: một số SP chưa nộp được (lỗi trước 登録, không có
+          // thanh toán dở) → ghi Lỗi kèm lý do từng SP, sang acc kế. SP đã 応募完了 nằm
+          // trong sổ, chạy lại acc này chỉ nộp SP còn thiếu.
+          const reason = String(outcome.result.reason || "LOTTERY_PARTIAL");
+          pushFailed(acc, reason, {
+            lotterySummary: outcome.result.lotterySummary,
+            results: outcome.result.results
+          });
+          Core.addLog(
+            "[Premium Lottery] Failed " + acc.email + ": " + reason,
+            "error"
+          );
+          pending.shift();
+          savePending(pending);
+          Core.refreshStats();
+          if (pending.length && !STOP_FLAG) {
+            Session.setDeferNetworkReset(false);
+            const resetOk = await Session.resetIP();
+            if (!resetOk) {
+              Core.addLog("[Premium Lottery] Reset IP failed; stop", "error");
+              break;
+            }
+            Session.setDeferNetworkReset(parallel);
+          }
+          continue;
+        }
         if (outcome.error || !outcome.result || outcome.result.ok !== true) {
           const reason = String(
             outcome.error
