@@ -7,8 +7,9 @@
 //  - Bấm: chờ nút bấm được thật (hiện, không bị khoá/che) → bấm → chờ BẰNG CHỨNG trang đổi.
 //    Nút trước 登録 bấm lại 1 lần nếu không ăn. Nút nộp đơn KHÔNG bao giờ bấm lại:
 //    trang không đổi = chắc chắn CHƯA nộp.
-//  - Đăng nhập: SSO Bandai Namco ID (acc tool tạo, nguyên email; tự bỏ qua Passkey) trước;
-//    không nhận email/mật khẩu thì form ID Premium cũ. Sai mật khẩu / xác thực 2 bước báo ngay.
+//  - Đăng nhập (chủ dự án 2026-12-06): form 「プレミアムバンダイIDでログイン」 trên p-bandai.jp/login/
+//    TRƯỚC, nhập nguyên email (ô ghi 「ログインID／メールアドレス」); form không nhận thì mới thử nút
+//    「BANDAI NAMCO IDでログイン」 (tự bỏ qua Passkey). Sai mật khẩu / xác thực 2 bước báo ngay.
 //  - Điền ô: kiểm lại sau khi điền, trang vẽ lại làm mất thì điền lại (tối đa 3 lần).
 //  - 応募完了 chỉ tính khi đã rời trang xác nhận/thanh toán (không còn nút 登録).
 const Core = require('../core');
@@ -457,11 +458,10 @@ async function loginSso(wv, email, pass, stopCheck) {
   await checkSsoLogin(wv, stopCheck);
 }
 
-async function loginLegacy(wv, email, pass, stopCheck) {
-  // Form ID Premium cũ: phần trước @ như bản cũ.
-  const id = String(email || '').split('@')[0];
-
-  await fill(wv, {'#login_id':id, '#password':pass}, stopCheck, 'LOGIN_FORM');
+// Form 「プレミアムバンダイIDでログイン」: ô login_id ghi 「ログインID／メールアドレス」 → nhập NGUYÊN email
+// (bản 2.0.37 nhập phần trước @, chỉ đúng khi login ID trùng phần đó).
+async function loginForm(wv, email, pass, stopCheck) {
+  await fill(wv, {'#login_id':String(email || '').trim(), '#password':pass}, stopCheck, 'LOGIN_FORM');
 
   const effect = await press(wv, '#btnLogin', stopCheck, 'LOGIN_BUTTON', {
     effectMs:90000,
@@ -475,31 +475,36 @@ async function loginLegacy(wv, email, pass, stopCheck) {
   await checkLogin(wv, stopCheck);
 }
 
-// Trang đăng nhập có nút SSO thì dùng SSO; SSO không nhận email/mật khẩu thì thử form cũ.
+// Trang p-bandai.jp/login/ có 2 ô: form 「プレミアムバンダイIDでログイン」 và nút 「BANDAI NAMCO IDでログイン」.
+// Chủ dự án 2026-12-06: form trước; form không nhận email/mật khẩu thì mới thử Bandai Namco ID.
+// Trả 'FORM' | 'BNID'.
 async function login(wv, email, pass, stopCheck) {
   await waitPage(wv, stopCheck, 'LOGIN_PAGE_DOC', 60000);
   await wait(
     wv,
-    'return (document.querySelector("a[href*=bnidlogin_red]")||document.querySelector("#login_id"))?"YES":"NO"',
+    'return (document.querySelector("#login_id")||document.querySelector("a[href*=bnidlogin_red]"))?"YES":"NO"',
     stopCheck,
     'LOGIN_PAGE_READY',
     60000
   );
 
-  const hasSso = (await evaluate(wv, 'return document.querySelector("a[href*=bnidlogin_red]")?"YES":"NO"')) === 'YES';
+  const hasForm = (await evaluate(
+    wv,
+    'return document.querySelector("#login_id")&&document.querySelector("#btnLogin")?"YES":"NO"'
+  )) === 'YES';
 
-  if (hasSso) {
+  if (hasForm) {
     try {
-      await loginSso(wv, email, pass, stopCheck);
-      return 'SSO';
+      await loginForm(wv, email, pass, stopCheck);
+      return 'FORM';
     } catch (error) {
       if (String((error && error.message) || error) !== 'LOTTERY_LOGIN_FAILED') throw error;
 
-      log('Bandai Namco ID không nhận email/mật khẩu → thử form ID Premium cũ', 'warn');
+      log('Form ID Premium không nhận email/mật khẩu → thử BANDAI NAMCO ID', 'warn');
       await loadPage(wv, 'https://p-bandai.jp/login/', stopCheck, 'LOGIN_RELOAD', 60000);
 
       try {
-        await wait(wv, 'return document.querySelector("#login_id")?"YES":"NO"', stopCheck, 'LOGIN_LEGACY_FORM', 15000);
+        await wait(wv, 'return document.querySelector("a[href*=bnidlogin_red]")?"YES":"NO"', stopCheck, 'LOGIN_BNID_LINK', 15000);
       } catch (e) {
         if (/^TIMEOUT_/.test(String(e && e.message))) throw error;
         throw e;
@@ -507,8 +512,8 @@ async function login(wv, email, pass, stopCheck) {
     }
   }
 
-  await loginLegacy(wv, email, pass, stopCheck);
-  return 'LEGACY';
+  await loginSso(wv, email, pass, stopCheck);
+  return 'BNID';
 }
 
 function payment(form, index) {
@@ -1289,7 +1294,7 @@ return s.value==='99'?'UNEXPECTED_NEW_CARD':'SAVED_CARD';
 
     try {
       const via = await login(wv, email, acc.pass, stopCheck);
-      log(acc.email + ' · đã đăng nhập (' + (via === 'SSO' ? 'Bandai Namco ID' : 'ID Premium') + ')');
+      log(acc.email + ' · đã đăng nhập (' + (via === 'BNID' ? 'Bandai Namco ID' : 'form ID Premium') + ')');
     } catch (error) {
       const code = String((error && error.message) || error);
 

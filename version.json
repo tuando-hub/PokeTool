@@ -1,10 +1,10 @@
 {
-  "version": "2.0.38",
+  "version": "2.0.39",
   "changelog": {
     "items": [
       "BandaiPremium Lottery: rút thăm NHIỀU sản phẩm — PRODUCT IDS nhập nhiều ID (phẩy/cách/xuống dòng), mỗi acc đăng nhập 1 lần rồi nộp lần lượt từng sản phẩm",
       "Lottery: tự nhớ sản phẩm đã 応募完了 theo từng acc (14 ngày) — chạy lại không nộp trùng, chỉ nộp sản phẩm còn thiếu",
-      "Lottery: đăng nhập bằng Bandai Namco ID (acc tool tạo, tự bỏ qua trang Passkey); không được thì thử form ID Premium cũ. Sai mật khẩu / cần xác thực 2 bước báo ngay, acc vào Failed rồi chạy acc kế (không treo 2 phút, không dừng cả đợt)",
+      "Lottery: đăng nhập ở form Premium ID của p-bandai.jp/login/ bằng NGUYÊN email (ô ghi ログインID／メールアドレス; bản cũ chỉ nhập phần trước @); form không nhận thì mới thử nút BANDAI NAMCO ID (tự bỏ qua trang Passkey). Sai mật khẩu / cần xác thực 2 bước báo ngay, acc vào Failed rồi chạy acc kế (không treo 2 phút, không dừng cả đợt)",
       "Lottery: trang sản phẩm không tồn tại / không phải hàng rút thăm / bị đá về đăng nhập báo trong vài giây thay vì chờ 1 phút",
       "Lottery: chờ trang tải xong và nút bấm được thật mới bấm; bấm xong chờ trang đổi thật, bấm trượt thì tự bấm lại (trừ nút 登録)",
       "Lottery: nút 登録 không bao giờ bấm lại; bấm mà trang không đổi = chắc chắn chưa nộp → bỏ sản phẩm đó, chạy tiếp",
