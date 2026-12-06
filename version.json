@@ -1,7 +1,8 @@
 {
-  "version": "2.0.39",
+  "version": "2.0.40",
   "changelog": {
     "items": [
+      "Sửa lỗi Lottery: đăng nhập thành công nhưng báo nhầm 'Tài khoản cần xác thực 2 bước' (trang hội viên có sẵn chữ SMS認証/二段階認証). Giờ thấy link đăng xuất là tính đăng nhập xong; chỉ báo cần xác thực 2 bước khi trang có ô nhập mã thật",
       "BandaiPremium Lottery: rút thăm NHIỀU sản phẩm — PRODUCT IDS nhập nhiều ID (phẩy/cách/xuống dòng), mỗi acc đăng nhập 1 lần rồi nộp lần lượt từng sản phẩm",
       "Lottery: tự nhớ sản phẩm đã 応募完了 theo từng acc (14 ngày) — chạy lại không nộp trùng, chỉ nộp sản phẩm còn thiếu",
       "Lottery: đăng nhập ở form Premium ID của p-bandai.jp/login/ bằng NGUYÊN email (ô ghi ログインID／メールアドレス; bản cũ chỉ nhập phần trước @); form không nhận thì mới thử nút BANDAI NAMCO ID (tự bỏ qua trang Passkey). Sai mật khẩu / cần xác thực 2 bước báo ngay, acc vào Failed rồi chạy acc kế (không treo 2 phút, không dừng cả đợt)",

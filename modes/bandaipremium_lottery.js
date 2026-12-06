@@ -32,6 +32,14 @@ const SSO_ERROR_TEXT =
   'メールアドレスまたはパスワード|ログインIDまたはパスワード|正しくありません|incorrect|' +
   'ログインに失敗|ログインできません|パスワードが違います';
 
+// Đã đăng nhập p-bandai: trang có link đăng xuất (trang /login/ khi chưa đăng nhập KHÔNG có — đã kiểm).
+const LOGGED_IN_SELECTOR = 'a[href*="/logout"]';
+// Ô nhập mã của trang xác thực 2 bước. Chỉ báo "cần xác thực 2 bước" khi CÓ ô này, không dựa vào chữ:
+// trang hội viên sau khi đăng nhập có sẵn chữ như 「SMS認証」「二段階認証」 (2.0.38 báo nhầm vì vậy).
+const CODE_INPUT_SELECTOR =
+  'input[autocomplete="one-time-code"], input[type="tel"], input[type="number"], ' +
+  'input[name*="code"], input[id*="code"], input[name*="auth"], input[id*="auth"]';
+
 // Sau 登録 trên màn xác nhận: thấy form thẻ / nút 変更 của cổng thẻ / 応募完了 / 3DS = trang đã sang bước sau.
 const AFTER_REGISTER_SCRIPT =
   '!!document.querySelector("#ccNumber_disp") || ' +
@@ -340,7 +348,8 @@ async function waitItem(wv, stopCheck, label, timeout) {
   throw new Error('TIMEOUT_' + label);
 }
 
-// Form ID Premium cũ: sau khi bấm, báo ngay khi sai mật khẩu (?e=1 / chữ lỗi) hoặc cần xác thực 2 bước.
+// Form ID Premium: sau khi bấm, xác định ĐÃ ĐĂNG NHẬP trước; chỉ khi chưa đăng nhập mới xét sai mật khẩu
+// (?e=1 / chữ lỗi khi còn ở trang đăng nhập) hoặc xác thực 2 bước (phải có ô nhập mã thật).
 async function checkLogin(wv, stopCheck) {
   const start = Date.now();
   let lastSignature = '';
@@ -356,14 +365,20 @@ async function checkLogin(wv, stopCheck) {
       wv,
       'var b=document.body?document.body.innerText:"";' +
       'return JSON.stringify({path:location.pathname,search:location.search,' +
-      'form:!!document.querySelector("#login_id, #btnLogin"),ready:document.readyState,length:b.length,' +
+      'form:!!document.querySelector("#login_id, #btnLogin"),' +
+      'loggedIn:!!document.querySelector(' + quote(LOGGED_IN_SELECTOR) + '),' +
+      'codeInput:!!document.querySelector(' + quote(CODE_INPUT_SELECTOR) + '),' +
+      'ready:document.readyState,length:b.length,' +
       'error:new RegExp(' + quote(LOGIN_ERROR_TEXT) + ',"i").test(b),' +
-      'challenge:/二段階認証|二要素認証|ワンタイムパスワード|認証コード|本人認証|SMS認証/.test(b)});'
+      'challenge:/二段階認証|二要素認証|ワンタイムパスワード|認証コード/.test(b)});'
     ));
 
     if (state) {
-      const signature = String(state.path) + '|' + (state.form ? 'form' : 'noform') + '|' +
-        String(state.ready) + (state.error ? '|error' : '') + (state.challenge ? '|challenge' : '');
+      const path = String(state.path || '');
+      const onLoginPage = !!state.form || path.indexOf('/login') === 0;
+      const signature = path + '|' + (state.form ? 'form' : 'noform') + '|' + String(state.ready) +
+        (state.loggedIn ? '|loggedIn' : '') + (state.error ? '|error' : '') +
+        (state.challenge ? '|challenge' : '') + (state.codeInput ? '|codeInput' : '');
 
       if (signature !== lastSignature) {
         lastSignature = signature;
@@ -372,9 +387,16 @@ async function checkLogin(wv, stopCheck) {
 
       // Bandai trả ?e=1 khi sai ID/mật khẩu, kể cả khi giao diện đổi ngôn ngữ.
       if (/[?&]e=1(?:&|$)/.test(String(state.search || ''))) throw new Error('LOTTERY_LOGIN_FAILED');
-      if (state.error) throw new Error('LOTTERY_LOGIN_FAILED');
-      if (!state.form && state.challenge) throw new Error('LOTTERY_2FA_REQUIRED');
-      if (!state.form && !String(state.path).startsWith('/login') &&
+      // Đã đăng nhập (có link đăng xuất, hết form) → xong; chữ trên trang hội viên không được lấn át.
+      if (state.loggedIn && !state.form) return;
+      // Chữ lỗi chỉ tính khi vẫn còn ở trang/form đăng nhập.
+      if (onLoginPage && state.error) throw new Error('LOTTERY_LOGIN_FAILED');
+      // Trang nhập mã thật: chưa đăng nhập, không còn form, CÓ ô nhập mã và chữ xác thực.
+      if (!state.loggedIn && !state.form && state.codeInput && state.challenge) {
+        throw new Error('LOTTERY_2FA_REQUIRED');
+      }
+      // Dự phòng (giao diện không có link đăng xuất): đã rời /login, hết form, tải xong.
+      if (!state.form && path.indexOf('/login') !== 0 &&
           state.ready === 'complete' && Number(state.length || 0) > 20) return;
     }
 
@@ -415,16 +437,21 @@ async function checkSsoLogin(wv, stopCheck) {
       wv,
       'var m=document.querySelector("#mail"),p=document.querySelector("#pass");var b=document.body?document.body.innerText:"";' +
       'return JSON.stringify({host:location.hostname,path:location.pathname,ready:document.readyState,form:!!(m&&p),length:b.length,' +
+      'loggedIn:!!document.querySelector(' + quote(LOGGED_IN_SELECTOR) + '),' +
       'error:new RegExp(' + quote(SSO_ERROR_TEXT) + ',"i").test(b),' +
       'otp:/認証コード|確認コード|verification code|one-time (password|code)|ワンタイム/i.test(b)&&!m});'
     ));
 
     if (state) {
-      if (state.error) throw new Error('LOTTERY_LOGIN_FAILED');
-      if (state.otp) throw new Error('LOTTERY_2FA_REQUIRED');
-      if (/p-bandai\.jp$/.test(String(state.host)) && !state.form &&
-          String(state.path || '').indexOf('/login') !== 0 &&
-          state.ready === 'complete' && Number(state.length || 0) > 20) return;
+      const onPbandai = /p-bandai\.jp$/.test(String(state.host));
+      const path = String(state.path || '');
+
+      // Đã quay về p-bandai và đăng nhập xong → xong TRƯỚC mọi kiểm chữ (trang hội viên có sẵn chữ 「認証コード」...).
+      if (onPbandai && !state.form && (state.loggedIn ||
+          (path.indexOf('/login') !== 0 && state.ready === 'complete' && Number(state.length || 0) > 20))) return;
+      // Chữ lỗi / trang nhập mã chỉ tính khi còn ở trang Bandai Namco ID.
+      if (!onPbandai && state.error) throw new Error('LOTTERY_LOGIN_FAILED');
+      if (!onPbandai && state.otp) throw new Error('LOTTERY_2FA_REQUIRED');
     }
 
     await sleep(POLL_MS);
